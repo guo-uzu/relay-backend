@@ -18,8 +18,8 @@ app.use(cors({
   optionsSuccessStatus: 200,
   credentials: true,
 }))
-// auth
 
+// auth
 app.all("/api/v1/auth/{*any}", toNodeHandler(auth));
 
 // parsers
@@ -30,5 +30,6 @@ app.use(cookieParser());
 app.use("/api/v1/google-sheets", requireAuth, routerSheets);
 app.use("/api/v1/orgs", requireAuth, routerOrgs);
 app.use("/api/v1/webhook", routerWebhook)
+app.use("/api/v1/test", (req, res) => res.json("Everything running"))
 
 app.listen(3000);
