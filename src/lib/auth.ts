@@ -4,15 +4,35 @@ import { organization } from "better-auth/plugins";
 import { apiKey } from "@better-auth/api-key";
 import { drizzleAdapter } from "@better-auth/drizzle-adapter/relations-v2";
 import { db } from "../db/index.ts";
-import { account, apikey, invitation, member, organization as organizationTable, session, user, verification } from "../db/schema.ts";
+import {
+  account,
+  apikey,
+  invitation,
+  member,
+  organization as organizationTable,
+  session,
+  user,
+  verification,
+} from "../db/schema.ts";
 import { sendOrganizationInvitation } from "./email.ts";
 import { validateUserOrgRole } from "./validate.user.org.ts";
 
-const trustedOriginsArray = ["http://localhost:5173"]
+const trustedOriginsArray = (
+  process.env.TRUSTED_ORIGINS ?? "http://localhost:5173"
+).split(",");
 const isProUser = (user: { plan?: string }) => user.plan === "pro";
 
-async function sendInvitation(email: string, organizationId: string, role: string, inviterId: string, invitationId: string) {
-  const isAuthorized = await validateUserOrgRole(organizationId, inviterId, ["owner", "admin"]);
+async function sendInvitation(
+  email: string,
+  organizationId: string,
+  role: string,
+  inviterId: string,
+  invitationId: string,
+) {
+  const isAuthorized = await validateUserOrgRole(organizationId, inviterId, [
+    "owner",
+    "admin",
+  ]);
   if (!isAuthorized) {
     throw new Error("Not authorized to invite members to this organization");
   }
@@ -37,7 +57,9 @@ async function sendInvitation(email: string, organizationId: string, role: strin
 
 export const auth = betterAuth({
   trustedOrigins: trustedOriginsArray,
-  baseURL: process.env.BETTER_AUTH_URL,
+  baseURL: process.env.NODE_ENV
+    ? process.env.BETTER_AUTH_URL_PROD
+    : process.env.BETTER_AUTH_URL,
   database: drizzleAdapter(db, {
     provider: "pg",
     schema: {
@@ -57,14 +79,21 @@ export const auth = betterAuth({
   user: {
     additionalFields: {
       plan: { type: "string", defaultValue: "free", input: false },
-    }
+    },
   },
   plugins: [
     organization({
       organizationLimit: 1,
-      membershipLimit: (user) => isProUser(user as unknown as { plan?: string }) ? 50 : 5,
+      membershipLimit: (user) =>
+        isProUser(user as unknown as { plan?: string }) ? 50 : 5,
       async sendInvitationEmail(data) {
-        await sendInvitation(data.email, data.organization.id, data.role, data.inviter.user.id, data.id);
+        await sendInvitation(
+          data.email,
+          data.organization.id,
+          data.role,
+          data.inviter.user.id,
+          data.id,
+        );
       },
     }),
     // Keys for the Apps Script. They belong to an organization, so the webhook can
@@ -77,7 +106,7 @@ export const auth = betterAuth({
       // the plugin default is 10 requests/day, which would reject a busy sheet
       rateLimit: { enabled: false },
     }),
-  ]
+  ],
 });
 
-type Session = typeof auth.$Infer.Session
+type Session = typeof auth.$Infer.Session;

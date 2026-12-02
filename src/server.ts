@@ -14,7 +14,7 @@ const app: Express = express();
 
 app.use(pinoHttp({ logger }));
 app.use(cors({
-  origin: "http://localhost:5173",
+  origin: process.env.NODE_ENV ? process.env.TRUSTED_ORIGINS : "http://localhost:5173",
   optionsSuccessStatus: 200,
   credentials: true,
 }))
