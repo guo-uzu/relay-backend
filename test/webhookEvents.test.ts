@@ -33,6 +33,7 @@ const deleted = {
 };
 
 const payload = {
+  organizationId: "org_1",
   spreadsheetId: "sheet_1",
   tabId: 7,
   meta,
@@ -148,8 +149,9 @@ describe("SheetChangesPayload", () => {
     ["non-ISO timestamp", { ...payload, meta: { ...meta, at: "03/11/2026" } }],
     ["non-string cell value", { ...payload, changes: [{ ...added, data: { Cantidad: 12 } }] }],
     ["empty changes", { ...payload, changes: [] }],
-    ["missing tabId", { spreadsheetId: "sheet_1", meta, changes: [added] }],
-    ["old field name sheetId", { sheetId: "sheet_1", tabId: 7, meta, changes: [added] }],
+    ["missing tabId", { organizationId: "org_1", spreadsheetId: "sheet_1", meta, changes: [added] }],
+    ["old field name sheetId", { organizationId: "org_1", sheetId: "sheet_1", tabId: 7, meta, changes: [added] }],
+    ["missing organizationId", { spreadsheetId: "sheet_1", tabId: 7, meta, changes: [added] }],
   ])("rejects %s", (_, body) => {
     expect(SheetChangesPayload.safeParse(body).success).toBe(false);
   });

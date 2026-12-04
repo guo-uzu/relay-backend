@@ -1,5 +1,6 @@
-import { eq } from "drizzle-orm";
+import { count, eq } from "drizzle-orm";
 import { betterAuth } from "better-auth";
+import { APIError } from "better-auth/api";
 import { organization } from "better-auth/plugins";
 import { apiKey } from "@better-auth/api-key";
 import { drizzleAdapter } from "@better-auth/drizzle-adapter/relations-v2";
@@ -21,6 +22,7 @@ const trustedOriginsArray = (
   process.env.TRUSTED_ORIGINS ?? "http://localhost:5173"
 ).split(",");
 const isProUser = (user: { plan?: string }) => user.plan === "pro";
+export const MAX_ORGS_PER_USER = 3; // keep in sync with MAX_ORGS in relay-frontend/src/lib.ts
 
 async function sendInvitation(
   email: string,
@@ -83,9 +85,24 @@ export const auth = betterAuth({
   },
   plugins: [
     organization({
-      organizationLimit: 1,
+      organizationLimit: MAX_ORGS_PER_USER,
       membershipLimit: (user) =>
         isProUser(user as unknown as { plan?: string }) ? 50 : 5,
+      organizationHooks: {
+        // organizationLimit only runs on create; joining by invitation must respect the same cap.
+        async beforeAcceptInvitation({ user }) {
+          const [{ n }] = await db
+            .select({ n: count() })
+            .from(member)
+            .where(eq(member.userId, user.id));
+          if (n >= MAX_ORGS_PER_USER) {
+            throw new APIError("FORBIDDEN", {
+              message: "You have reached the maximum number of organizations",
+              code: "YOU_HAVE_REACHED_THE_MAXIMUM_NUMBER_OF_ORGANIZATIONS",
+            });
+          }
+        },
+      },
       async sendInvitationEmail(data) {
         await sendInvitation(
           data.email,

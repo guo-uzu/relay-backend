@@ -65,6 +65,7 @@ export const SheetChange = z.object({
 export type SheetChange = z.infer<typeof SheetChange>;
 
 export const SheetChangesPayload = z.object({
+  organizationId: z.string().min(1),
   spreadsheetId: z.string().min(1),
   tabId: z.number().int(),
   meta: z.object({

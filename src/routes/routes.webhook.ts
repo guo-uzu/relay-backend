@@ -15,7 +15,7 @@ const idCell = (id: string) => JSON.stringify([{ cells: [id] }]);
 /*
   Called by the Google Apps Script installed in the spreadsheet.
   Authenticated with an organization API key sent in the `x-api-key` header.
-  The organization comes from the key (server-side), never from the request body.
+  The organization comes from the key; the body's organizationId must match it.
 */
 routerWebhook.post("/updates", async (req: Request, res: Response) => {
   const apiKey = req.get("x-api-key");
@@ -43,6 +43,10 @@ routerWebhook.post("/updates", async (req: Request, res: Response) => {
   }
 
   const payload = result.data;
+  // the script names its org; it must be the org that owns the key, or a leaked key could be aimed elsewhere
+  if (payload.organizationId !== organizationId) {
+    return res.status(403).json({ message: "Organization does not match API key" });
+  }
   // scoped to the key's organization: two orgs connecting the same tab can't collide, and a key
   // can never reach another org's sheet. and() ignores the undefined when the key isn't scoped.
   const [connection] = await db
@@ -63,7 +67,6 @@ routerWebhook.post("/updates", async (req: Request, res: Response) => {
   }
 
   const rows = toHistoryRows(payload, connection);
-  console.log(rows)
   const ops = toSheetOps(payload);
   // a modified change with an empty `changed` has no history rows but may still carry data
   if (rows.length === 0 && ops.length === 0) {
